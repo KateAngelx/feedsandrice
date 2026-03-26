@@ -1,7 +1,7 @@
 'use client'
 
 import useSWR from 'swr'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 interface Product {
   id: string
@@ -20,14 +20,29 @@ interface Product {
   updatedAt: string
 }
 
-const fetcher = (url: string) => fetch(url).then(res => res.json())
+const fetcher = (url: string) => 
+  fetch(url)
+    .then(res => {
+      if (!res.ok) throw new Error(`API error: ${res.status}`)
+      return res.json()
+    })
+    .catch(err => {
+      console.error('[v0] Fetch error:', err)
+      return []
+    })
 
 export function useProducts() {
-  const { data: products = [], mutate: refreshProducts, isLoading } = useSWR<Product[]>(
+  const { data: rawProducts, mutate: refreshProducts, isLoading } = useSWR<Product[]>(
     '/api/products',
     fetcher,
     { revalidateOnFocus: false }
   )
+
+  // Ensure products is always an array
+  const products = useMemo(() => {
+    if (Array.isArray(rawProducts)) return rawProducts
+    return []
+  }, [rawProducts])
 
   const addProduct = useCallback(async (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => {
     try {

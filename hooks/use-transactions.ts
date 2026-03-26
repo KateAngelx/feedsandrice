@@ -1,7 +1,7 @@
 'use client'
 
 import useSWR from 'swr'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 interface TransactionItem {
   productId: string
@@ -30,14 +30,29 @@ interface Transaction {
   updatedAt: string
 }
 
-const fetcher = (url: string) => fetch(url).then(res => res.json())
+const fetcher = (url: string) => 
+  fetch(url)
+    .then(res => {
+      if (!res.ok) throw new Error(`API error: ${res.status}`)
+      return res.json()
+    })
+    .catch(err => {
+      console.error('[v0] Fetch error:', err)
+      return []
+    })
 
 export function useTransactions() {
-  const { data: transactions = [], mutate: refreshTransactions, isLoading } = useSWR<Transaction[]>(
+  const { data: rawTransactions, mutate: refreshTransactions, isLoading } = useSWR<Transaction[]>(
     '/api/transactions',
     fetcher,
     { revalidateOnFocus: false }
   )
+
+  // Ensure transactions is always an array
+  const transactions = useMemo(() => {
+    if (Array.isArray(rawTransactions)) return rawTransactions
+    return []
+  }, [rawTransactions])
 
   const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>) => {
     try {

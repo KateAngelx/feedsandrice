@@ -1,7 +1,7 @@
 'use client'
 
 import useSWR from 'swr'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 interface Customer {
   id: string
@@ -25,14 +25,29 @@ interface CreditRecord {
   recordedBy: string
 }
 
-const fetcher = (url: string) => fetch(url).then(res => res.json())
+const fetcher = (url: string) => 
+  fetch(url)
+    .then(res => {
+      if (!res.ok) throw new Error(`API error: ${res.status}`)
+      return res.json()
+    })
+    .catch(err => {
+      console.error('[v0] Fetch error:', err)
+      return []
+    })
 
 export function useCustomers() {
-  const { data: customers = [], mutate: refreshCustomers, isLoading } = useSWR<Customer[]>(
+  const { data: rawCustomers, mutate: refreshCustomers, isLoading } = useSWR<Customer[]>(
     '/api/customers',
     fetcher,
     { revalidateOnFocus: false }
   )
+
+  // Ensure customers is always an array
+  const customers = useMemo(() => {
+    if (Array.isArray(rawCustomers)) return rawCustomers
+    return []
+  }, [rawCustomers])
 
   const addCustomer = useCallback(async (customer: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>) => {
     try {
