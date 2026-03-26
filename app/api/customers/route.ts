@@ -1,58 +1,52 @@
-import { prisma } from "@/lib/db";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from 'next/server'
+import { PrismaClient } from '@prisma/client'
 
+const prisma = new PrismaClient()
+
+// GET all customers
 export async function GET() {
   try {
     const customers = await prisma.customer.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        creditRecords: {
-          orderBy: { createdAt: "desc" },
-        },
-      },
-    });
-    return NextResponse.json(customers);
+      orderBy: { createdAt: 'desc' },
+    })
+
+    return NextResponse.json(customers)
   } catch (error) {
-    console.error("Error fetching customers:", error);
+    console.error('Get customers error:', error)
     return NextResponse.json(
-      { error: "Failed to fetch customers" },
+      { error: 'Internal server error' },
       { status: 500 }
-    );
+    )
   }
 }
 
-export async function POST(request: NextRequest) {
+// POST create new customer
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { name, email, phone, address, city, state, zipCode, country, creditLimit } = body;
+    const data = await req.json()
 
-    if (!name || !email) {
+    if (!data.name) {
       return NextResponse.json(
-        { error: "Name and email are required" },
+        { error: 'Customer name is required' },
         { status: 400 }
-      );
+      )
     }
 
     const customer = await prisma.customer.create({
       data: {
-        name,
-        email,
-        phone,
-        address,
-        city,
-        state,
-        zipCode,
-        country,
-        creditLimit: creditLimit || 0,
+        name: data.name,
+        phone: data.phone,
+        address: data.address,
+        creditBalance: data.creditBalance || 0,
       },
-    });
+    })
 
-    return NextResponse.json(customer, { status: 201 });
+    return NextResponse.json(customer, { status: 201 })
   } catch (error) {
-    console.error("Error creating customer:", error);
+    console.error('Create customer error:', error)
     return NextResponse.json(
-      { error: "Failed to create customer" },
+      { error: 'Internal server error' },
       { status: 500 }
-    );
+    )
   }
 }

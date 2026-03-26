@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build && npx prisma generate",
+  "buildCommand": "prisma generate && npm run build",
   "devCommand": "npm run dev",
   "env": {
     "PRISMA_SKIP_ENGINE_CHECK": "@prisma/client"

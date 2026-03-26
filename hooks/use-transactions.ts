@@ -3,14 +3,29 @@
 import useSWR from 'swr'
 import { useCallback } from 'react'
 
+interface TransactionItem {
+  productId: string
+  productName: string
+  quantity: number
+  unit: string
+  price: number
+  priceType: 'retail' | 'wholesale'
+  subtotal: number
+}
+
 interface Transaction {
   id: string
-  type: string
-  amount: number
-  quantity?: number
-  notes?: string
+  items: TransactionItem[]
+  subtotal: number
+  discount: number
+  total: number
+  paymentMethod: 'cash' | 'credit'
+  amountPaid: number
+  change: number
   customerId?: string
-  productId?: string
+  customerName?: string
+  cashierId: string
+  cashierName: string
   createdAt: string
   updatedAt: string
 }
@@ -55,10 +70,6 @@ export function useTransactions() {
     return transactions.filter(t => t.customerId === customerId)
   }, [transactions])
 
-  const getTransactionsByType = useCallback((type: string) => {
-    return transactions.filter(t => t.type === type)
-  }, [transactions])
-
   const getTodayTransactions = useCallback(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -69,8 +80,16 @@ export function useTransactions() {
 
   const getTodaySales = useCallback(() => {
     const todayTx = getTodayTransactions()
-    return todayTx.reduce((sum, t) => sum + t.amount, 0)
+    return todayTx.reduce((sum, t) => sum + t.total, 0)
   }, [getTodayTransactions])
+
+  const getCashSales = useCallback(() => {
+    return transactions.filter(t => t.paymentMethod === 'cash')
+  }, [transactions])
+
+  const getCreditSales = useCallback(() => {
+    return transactions.filter(t => t.paymentMethod === 'credit')
+  }, [transactions])
 
   return {
     transactions,
@@ -79,9 +98,10 @@ export function useTransactions() {
     getTransaction,
     getTransactionsByDate,
     getTransactionsByCustomer,
-    getTransactionsByType,
     getTodayTransactions,
     getTodaySales,
+    getCashSales,
+    getCreditSales,
     isLoaded: !isLoading,
   }
 }

@@ -1,54 +1,77 @@
-import { prisma } from "@/lib/db";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from 'next/server'
+import { PrismaClient } from '@prisma/client'
 
-export async function GET() {
+const prisma = new PrismaClient()
+
+// GET credit records by customer
+export async function GET(req: NextRequest) {
   try {
+    const { searchParams } = new URL(req.url)
+    const customerId = searchParams.get('customerId')
+
+    if (!customerId) {
+      return NextResponse.json(
+        { error: 'customerId is required' },
+        { status: 400 }
+      )
+    }
+
     const records = await prisma.creditRecord.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        customer: true,
-      },
-    });
-    return NextResponse.json(records);
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    return NextResponse.json(records)
   } catch (error) {
-    console.error("Error fetching credit records:", error);
+    console.error('Get credit records error:', error)
     return NextResponse.json(
-      { error: "Failed to fetch credit records" },
+      { error: 'Internal server error' },
       { status: 500 }
-    );
+    )
   }
 }
 
-export async function POST(request: NextRequest) {
+// POST create credit record
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { amount, type, description, customerId } = body;
+    const data = await req.json()
 
-    if (!amount || !type || !customerId) {
+    if (!data.customerId || !data.amount || !data.type || !data.recordedBy) {
       return NextResponse.json(
-        { error: "Amount, type, and customerId are required" },
+        { error: 'Missing required fields' },
         { status: 400 }
-      );
+      )
     }
 
     const record = await prisma.creditRecord.create({
       data: {
-        amount,
-        type,
-        description,
-        customerId,
+        customerId: data.customerId,
+        customerName: data.customerName,
+        transactionId: data.transactionId,
+        amount: data.amount,
+        type: data.type, // 'credit' or 'payment'
+        notes: data.notes,
+        recordedBy: data.recordedBy,
       },
-      include: {
-        customer: true,
-      },
-    });
+    })
 
-    return NextResponse.json(record, { status: 201 });
+    // Update customer credit balance
+    const amount = data.type === 'payment' ? -data.amount : data.amount
+    await prisma.customer.update({
+      where: { id: data.customerId },
+      data: {
+        creditBalance: {
+          increment: amount,
+        },
+      },
+    })
+
+    return NextResponse.json(record, { status: 201 })
   } catch (error) {
-    console.error("Error creating credit record:", error);
+    console.error('Create credit record error:', error)
     return NextResponse.json(
-      { error: "Failed to create credit record" },
+      { error: 'Internal server error' },
       { status: 500 }
-    );
+    )
   }
 }

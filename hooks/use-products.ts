@@ -7,10 +7,15 @@ interface Product {
   id: string
   name: string
   category: string
-  price: number
+  retailPrice: number
+  wholesalePrice: number
+  capitalPrice: number
   stock: number
-  sku: string
-  image?: string
+  unit: string
+  lowStockThreshold: number
+  isApproved: boolean
+  createdBy: string
+  approvedBy?: string
   createdAt: string
   updatedAt: string
 }
@@ -43,7 +48,7 @@ export function useProducts() {
   const updateProduct = useCallback(async (id: string, updates: Partial<Product>) => {
     try {
       const response = await fetch(`/api/products/${id}`, {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
       })
@@ -77,8 +82,7 @@ export function useProducts() {
   }, [products])
 
   const getLowStockProducts = useCallback(() => {
-    // With simplified schema, we'll consider stock < 20 as low
-    return products.filter(p => p.stock < 20)
+    return products.filter(p => p.stock < p.lowStockThreshold)
   }, [products])
 
   const getProductsByCategory = useCallback((category: string) => {

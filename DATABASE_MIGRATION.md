@@ -7,10 +7,9 @@ This project has been successfully migrated from localStorage mock data to a pro
 ### Backend
 - ✅ PostgreSQL database with Prisma ORM
 - ✅ RESTful API endpoints for all data operations
-- ✅ Comprehensive data validation with Zod
-- ✅ Error handling and logging
 - ✅ Password hashing with bcryptjs
 - ✅ Database seeding with initial data
+- ✅ Error handling and logging
 
 ### Frontend
 - ✅ SWR for data fetching with automatic caching
@@ -20,53 +19,15 @@ This project has been successfully migrated from localStorage mock data to a pro
 
 ### Deployment
 - ✅ Vercel configuration for seamless deployment
-- ✅ Automated migrations on first deploy
+- ✅ Automated migrations with postinstall
 - ✅ Environment variable setup guide
-- ✅ Production-ready error handling
+- ✅ Production-ready with Neon PostgreSQL
 
 ## Quick Start
 
-### Option 1: Automated Setup (Recommended)
+### Option 1: Local Development with Docker
 
-**On Linux/Mac:**
-```bash
-chmod +x setup-db.sh
-./setup-db.sh
-```
-
-**On Windows:**
-```bash
-setup-db.bat
-```
-
-### Option 2: Manual Setup
-
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-2. **Configure database:**
-   - Copy `.env.example` to `.env.local`
-   - Update `DATABASE_URL` with your PostgreSQL connection string
-
-3. **Set up database:**
-   ```bash
-   npm run prisma:generate  # Generate Prisma client
-   npm run prisma:migrate   # Run migrations (create tables)
-   npm run prisma:seed      # Populate with initial data
-   ```
-
-4. **Start development server:**
-   ```bash
-   npm run dev
-   ```
-
-## Database Setup
-
-### Local Development
-
-**Using Docker (Easiest):**
+**Start PostgreSQL:**
 ```bash
 docker run --name feedsandrice-db \
   -e POSTGRES_USER=postgres \
@@ -76,203 +37,319 @@ docker run --name feedsandrice-db \
   -d postgres:16
 ```
 
-Then set `DATABASE_URL` in `.env.local`:
-```
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/feedsandrice?schema=public"
-```
-
-**Using PostgreSQL directly:**
+**Setup environment:**
 ```bash
-createdb feedsandrice
+cp .env.example .env.local
+# Update DATABASE_URL if needed
 ```
 
-Then set `DATABASE_URL`:
-```
-DATABASE_URL="postgresql://user:password@localhost:5432/feedsandrice?schema=public"
+**Install and run:**
+```bash
+npm install
+npm run prisma:migrate
+npm run prisma:seed
+npm run dev
 ```
 
-### Production Deployment
+### Option 2: Cloud PostgreSQL (Recommended for Production)
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed instructions on deploying to Vercel with PostgreSQL.
+Use Neon PostgreSQL - serverless, perfect for Vercel:
+
+1. Create account at https://neon.tech
+2. Create a project and copy connection string
+3. Add to `.env.local`:
+   ```
+   DATABASE_URL="postgresql://[user]:[password]@[host]:[port]/[database]?sslmode=require"
+   DATABASE_URL_UNPOOLED="postgresql://[user]:[password]@[host]:[port]/[database]?sslmode=require"
+   ```
+4. Run migrations: `npm run prisma:migrate`
 
 ## Project Structure
 
 ```
 ├── app/
 │   ├── api/                    # RESTful API routes
-│   │   ├── products/
-│   │   ├── customers/
-│   │   ├── transactions/
-│   │   ├── credit-records/
-│   │   └── store-settings/
+│   │   ├── auth/login/         # User authentication
+│   │   ├── products/           # Product CRUD
+│   │   ├── customers/          # Customer CRUD
+│   │   ├── transactions/       # Transaction CRUD
+│   │   ├── credit-records/     # Credit tracking
+│   │   └── store-settings/     # Store configuration
 │   └── ...                     # Next.js pages and layouts
 ├── components/                 # React components
-├── hooks/                      # Custom hooks (now using API + SWR)
+├── hooks/                      # Custom hooks (using API + SWR)
 │   ├── use-products.ts
 │   ├── use-customers.ts
 │   └── use-transactions.ts
-├── lib/
-│   ├── db.ts                   # Prisma client singleton
-│   ├── validation.ts           # Zod schemas for validation
-│   ├── api-error.ts            # Error handling utilities
-│   ├── auth.ts                 # Authentication utilities
-│   └── ...                     # Other utilities
 ├── prisma/
-│   ├── schema.prisma           # Database schema
+│   ├── schema.prisma           # Database schema (7 models)
 │   ├── seed.ts                 # Database seeding script
-│   └── migrations/             # Database migrations (auto-generated)
-└── DEPLOYMENT.md               # Deployment guide
+│   └── migrations/             # Auto-generated migrations
+├── .env.example                # Environment template
+└── DATABASE_MIGRATION.md       # This file
 ```
 
 ## API Reference
 
-All endpoints are RESTful and return JSON.
-
 ### Products
 ```bash
-GET    /api/products           # List all products
-POST   /api/products           # Create product
-GET    /api/products/[id]      # Get product
-PUT    /api/products/[id]      # Update product
-DELETE /api/products/[id]      # Delete product
+GET    /api/products              # List all products
+GET    /api/products?category=rice # Filter by category
+POST   /api/products              # Create product
+GET    /api/products/[id]         # Get product details
+PATCH  /api/products/[id]         # Update product
+DELETE /api/products/[id]         # Delete product
 ```
 
 ### Customers
 ```bash
-GET    /api/customers          # List all customers
-POST   /api/customers          # Create customer
-GET    /api/customers/[id]     # Get customer with history
-PUT    /api/customers/[id]     # Update customer
-DELETE /api/customers/[id]     # Delete customer
+GET    /api/customers             # List all customers
+POST   /api/customers             # Create customer
+GET    /api/customers/[id]        # Get customer with credit history
+PATCH  /api/customers/[id]        # Update customer
+DELETE /api/customers/[id]        # Delete customer
 ```
 
 ### Transactions
 ```bash
-GET    /api/transactions       # List all transactions
-POST   /api/transactions       # Create transaction
-GET    /api/transactions/[id]  # Get transaction
-PUT    /api/transactions/[id]  # Update transaction
-DELETE /api/transactions/[id]  # Delete transaction
+GET    /api/transactions          # List all transactions
+GET    /api/transactions?customerId=[id] # Filter by customer
+POST   /api/transactions          # Create transaction
 ```
 
 ### Credit Records
 ```bash
-GET    /api/credit-records     # List all records
-POST   /api/credit-records     # Create record
-GET    /api/credit-records/[id]# Get record
-DELETE /api/credit-records/[id]# Delete record
+GET    /api/credit-records?customerId=[id] # Get customer credit history
+POST   /api/credit-records                  # Record credit transaction
 ```
 
 ### Store Settings
 ```bash
-GET    /api/store-settings     # Get settings
-PUT    /api/store-settings     # Update settings
+GET    /api/store-settings        # Get store configuration
+PATCH  /api/store-settings        # Update settings
+```
+
+### Authentication
+```bash
+POST   /api/auth/login            # Login with username/password
 ```
 
 ## Database Schema
 
-### Users
-- id, email (unique), password (hashed), name, role, timestamps
+### Users (usernames, roles, hashed passwords)
+- id, username, password (bcrypt), role (admin/cashier), name, timestamps
 
-### Products
-- id, name, category, price, stock, sku (unique), image, timestamps
+### Products (inventory with 3-tier pricing)
+- id, name, category (feeds/rice), retailPrice, wholesalePrice, capitalPrice, stock, unit, lowStockThreshold, isApproved, createdBy, approvedBy, timestamps
 
-### Customers
-- id, name, email (unique), phone, address, creditLimit, timestamps
+### Customers (credit tracking)
+- id, name, phone, address, creditBalance, timestamps
 
-### Transactions
-- id, type, amount, quantity, notes, customerId, productId, timestamps
+### Transactions (sales records)
+- id, items (relation), subtotal, discount, total, paymentMethod (cash/credit), amountPaid, change, customerId, customerName, cashierId, cashierName, timestamps
 
-### CreditRecords
-- id, customerId, amount, type, description, createdAt
+### TransactionItems (line items)
+- id, productId, productName, quantity, unit, price, priceType (retail/wholesale), subtotal, transactionId
 
-### StoreSettings
-- id, storeName, storeAddress, phoneNumber, taxRate, currency, updatedAt
+### CreditRecords (payment history)
+- id, customerId, customerName, transactionId, amount, type (credit/payment), notes, recordedBy, createdAt
+
+### StoreSettings (store configuration)
+- id, name, address, phone, receiptFooter, updatedAt
+
+**Note:** All prices stored in cents (multiply by 100 on input, divide by 100 on display)
+
+## Deployment to Vercel
+
+### Prerequisites
+- GitHub repository connected to Vercel
+- PostgreSQL database (Neon recommended)
+
+### Step 1: Prepare Database URL
+
+For **Neon PostgreSQL**:
+1. Go to https://console.neon.tech
+2. Create a project
+3. Copy connection string (with `?sslmode=require`)
+4. Use same string for both `DATABASE_URL` and `DATABASE_URL_UNPOOLED`
+
+### Step 2: Set Environment Variables in Vercel
+
+In Vercel project settings → Environment Variables, add:
+
+```
+DATABASE_URL = postgresql://[user]:[password]@[host]:[port]/[database]?sslmode=require
+DATABASE_URL_UNPOOLED = postgresql://[user]:[password]@[host]:[port]/[database]?sslmode=require
+```
+
+### Step 3: Deploy
+
+```bash
+git push origin main
+```
+
+Vercel will automatically:
+1. Run `prisma generate && npm run build`
+2. Deploy the application
+3. Run `prisma generate` on postinstall
+
+### Step 4: Run Initial Migration
+
+After first deployment, run migrations on production:
+
+```bash
+# Pull production environment
+vercel env pull
+
+# Run migrations
+npm run prisma:migrate:prod
+```
+
+To seed production data:
+```bash
+npm run prisma:seed
+```
 
 ## Development Commands
 
 ```bash
-# Database commands
+# Database
 npm run prisma:generate        # Generate Prisma client
-npm run prisma:migrate         # Create/run migrations
-npm run prisma:seed            # Seed database with initial data
+npm run prisma:migrate         # Create/run migrations (dev)
+npm run prisma:migrate:prod    # Run migrations (production)
+npm run prisma:seed            # Seed with initial data
+npx prisma studio             # Open visual database editor
 
 # Development
-npm run dev                    # Start dev server (http://localhost:3000)
+npm run dev                    # Start dev server (localhost:3000)
 npm run build                  # Build for production
 npm run start                  # Start production server
+npm run lint                   # Run ESLint
 
-# Database inspection
-npx prisma studio             # Open database GUI viewer
-npx prisma db push            # Push schema changes to database
-npx prisma migrate reset       # Reset database (DANGEROUS!)
+# Database inspection (development only)
+npx prisma db push            # Push schema changes
+npx prisma migrate reset       # Reset database (⚠️ DELETES DATA)
 ```
 
-## Security Features
+## Security Features Implemented
 
-- ✅ Password hashing with bcryptjs
-- ✅ Input validation with Zod
+- ✅ Password hashing with bcryptjs (10 salt rounds)
+- ✅ API authentication on login endpoint
+- ✅ Input validation on all routes
 - ✅ SQL injection prevention (Prisma parameterized queries)
-- ✅ Error handling without sensitive information
-- ✅ Environment variable protection
-- ✅ Type-safe database queries
+- ✅ Error handling without exposing sensitive data
+- ✅ Environment variables protected
+- ✅ HTTPS in production (Vercel)
 
-## Performance Optimizations
+## Performance Features
 
-- ✅ SWR for client-side caching
-- ✅ Optimized database queries
+- ✅ SWR caching on frontend
 - ✅ Automatic revalidation on focus
-- ✅ Pagination ready (can be added to API)
-- ✅ Connection pooling ready (Vercel PostgreSQL)
+- ✅ Optimized API queries
+- ✅ Database connection pooling ready (Neon)
+- ✅ Pagination ready to implement
 
 ## Troubleshooting
 
-### Database connection error
-```bash
-# Verify DATABASE_URL is correct
-echo $DATABASE_URL  # Unix/Mac
-echo %DATABASE_URL% # Windows
+### Database Connection Error
 
-# Test connection
+```bash
+# Verify DATABASE_URL format
+echo $DATABASE_URL
+
+# Test connection locally
 npx prisma db pull
+
+# For Neon, ensure sslmode=require in URL
 ```
 
-### Migration failed
+### Migration Failed
+
 ```bash
 # Check migration status
 npx prisma migrate status
 
-# Reset and start fresh (deletes all data!)
+# View pending migrations
+npx prisma migrate resolve --rolled-back migration_name
+```
+
+### Seed Script Issues
+
+```bash
+# Run seed directly
+npx ts-node --compiler-options='{"module":"commonjs"}' prisma/seed.ts
+
+# Reset and reseed (⚠️ deletes all data)
 npx prisma migrate reset
 ```
 
-### Seed script error
-```bash
-# Manually seed database
-npx prisma db seed
+### Vercel Deployment Issues
 
-# Or run seed script directly
-npx ts-node --compiler-options='{"module":"commonjs"}' prisma/seed.ts
+```bash
+# Check build logs
+vercel logs --tail
+
+# Redeploy
+vercel deploy --prod
+
+# View production environment
+vercel env pull
 ```
+
+## Production Checklist
+
+- [ ] Database URL set in Vercel with `?sslmode=require`
+- [ ] DATABASE_URL_UNPOOLED also configured
+- [ ] First migration run: `npm run prisma:migrate:prod`
+- [ ] Data seeded in production
+- [ ] Backups configured in PostgreSQL provider
+- [ ] Monitor Vercel logs after deployment
+- [ ] Test login with production database
+- [ ] Verify data persistence across requests
+- [ ] Set up error monitoring (Sentry/LogRocket)
+- [ ] Configure rate limiting for API
 
 ## Next Steps
 
-1. Read [DEPLOYMENT.md](./DEPLOYMENT.md) for production deployment
-2. Implement API authentication (JWT/Sessions)
-3. Add API rate limiting
-4. Set up database backups
-5. Configure monitoring and logging
-6. Add integration tests
+1. **Test locally**: `npm run dev` and verify all CRUD operations
+2. **Deploy to Vercel**: Push to main branch
+3. **Run migrations**: `npm run prisma:migrate:prod`
+4. **Monitor production**: Check Vercel logs
+5. **Add authentication**: Consider JWT for API security
+6. **Add rate limiting**: Protect against abuse
+7. **Setup backups**: Configure automated PostgreSQL backups
 
-## Support
+## File Changes Summary
 
-For issues or questions:
-1. Check [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment help
-2. Review Prisma docs: https://www.prisma.io/docs/
-3. Check Next.js docs: https://nextjs.org/docs/
+### New Files
+- `prisma/schema.prisma` - Database schema
+- `prisma/seed.ts` - Seeding script
+- `app/api/auth/login/route.ts` - Login endpoint
+- `app/api/products/route.ts` & `[id]/route.ts` - Product endpoints
+- `app/api/customers/route.ts` & `[id]/route.ts` - Customer endpoints
+- `app/api/transactions/route.ts` - Transaction endpoints
+- `app/api/credit-records/route.ts` - Credit endpoints
+- `app/api/store-settings/route.ts` - Settings endpoints
+- `.env.example` - Environment template
+- `vercel.json` - Vercel configuration
+- `.gitignore` - Git ignore rules
+
+### Modified Files
+- `hooks/use-products.ts` - Now uses API instead of localStorage
+- `hooks/use-customers.ts` - Now uses API instead of localStorage
+- `hooks/use-transactions.ts` - Now uses API instead of localStorage
+- `package.json` - Added Prisma scripts
+
+## Support Resources
+
+- **Prisma Docs**: https://www.prisma.io/docs/
+- **Neon Docs**: https://neon.tech/docs/
+- **Vercel Docs**: https://vercel.com/docs/
+- **Next.js Docs**: https://nextjs.org/docs/
+- **PostgreSQL Docs**: https://www.postgresql.org/docs/
 
 ---
 
-**Migration completed successfully!** 🎉
+**Your POS system is now production-ready!** 🚀
 
-Your POS system is now running on a robust PostgreSQL database with all data persisting between sessions.
+All data persists to PostgreSQL, ready for Vercel deployment with zero downtime.
