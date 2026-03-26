@@ -1,123 +1,147 @@
 'use client'
 
+import useSWR from 'swr'
 import { useCallback } from 'react'
-import { useLocalStorage } from './use-local-storage'
-import { STORAGE_KEYS, generateId } from '@/lib/constants'
-import type { Customer, CreditRecord } from '@/lib/types'
+
+interface Customer {
+  id: string
+  name: string
+  email: string
+  phone?: string
+  address?: string
+  city?: string
+  state?: string
+  zipCode?: string
+  country?: string
+  creditLimit: number
+  createdAt: string
+  updatedAt: string
+}
+
+interface CreditRecord {
+  id: string
+  customerId: string
+  amount: number
+  type: string
+  description?: string
+  createdAt: string
+}
+
+const fetcher = (url: string) => fetch(url).then(res => res.json())
 
 export function useCustomers() {
-  const { value: customers, setValue: setCustomers, isLoaded } = useLocalStorage<Customer[]>(
-    STORAGE_KEYS.CUSTOMERS,
-    []
+  const { data: customers = [], mutate: refreshCustomers, isLoading } = useSWR<Customer[]>(
+    '/api/customers',
+    fetcher,
+    { revalidateOnFocus: false }
   )
 
-  const { value: creditRecords, setValue: setCreditRecords } = useLocalStorage<CreditRecord[]>(
-    STORAGE_KEYS.CREDIT_RECORDS,
-    []
+  const { data: creditRecords = [], mutate: refreshCreditRecords } = useSWR<CreditRecord[]>(
+    '/api/credit-records',
+    fetcher,
+    { revalidateOnFocus: false }
   )
 
-  const addCustomer = useCallback((customer: Omit<Customer, 'id' | 'createdAt' | 'creditBalance'>) => {
-    const newCustomer: Customer = {
-      ...customer,
-      id: generateId(),
-      creditBalance: 0,
-      createdAt: new Date().toISOString(),
+  const addCustomer = useCallback(async (customer: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>) => {
+    try {
+      const response = await fetch('/api/customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(customer),
+      })
+      const newCustomer = await response.json()
+      await refreshCustomers()
+      return newCustomer
+    } catch (error) {
+      console.error('Error adding customer:', error)
+      throw error
     }
-    setCustomers((prev) => [...prev, newCustomer])
-    return newCustomer
-  }, [setCustomers])
+  }, [refreshCustomers])
 
-  const updateCustomer = useCallback((id: string, updates: Partial<Customer>) => {
-    setCustomers((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
-    )
-  }, [setCustomers])
+  const updateCustomer = useCallback(async (id: string, updates: Partial<Customer>) => {
+    try {
+      const response = await fetch(`/api/customers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      })
+      const updated = await response.json()
+      await refreshCustomers()
+      return updated
+    } catch (error) {
+      console.error('Error updating customer:', error)
+      throw error
+    }
+  }, [refreshCustomers])
 
-  const deleteCustomer = useCallback((id: string) => {
-    setCustomers((prev) => prev.filter((c) => c.id !== id))
-  }, [setCustomers])
+  const deleteCustomer = useCallback(async (id: string) => {
+    try {
+      await fetch(`/api/customers/${id}`, { method: 'DELETE' })
+      await refreshCustomers()
+    } catch (error) {
+      console.error('Error deleting customer:', error)
+      throw error
+    }
+  }, [refreshCustomers])
 
   const getCustomer = useCallback((id: string) => {
-    return customers.find((c) => c.id === id)
+    return customers.find(c => c.id === id)
   }, [customers])
 
-  const addCredit = useCallback((
-    customerId: string,
-    amount: number,
-    transactionId: string,
-    recordedBy: string
-  ) => {
-    const customer = customers.find((c) => c.id === customerId)
-    if (!customer) return
-
-    // Update customer credit balance
-    setCustomers((prev) =>
-      prev.map((c) =>
-        c.id === customerId
-          ? { ...c, creditBalance: c.creditBalance + amount }
-          : c
-      )
-    )
-
-    // Add credit record
-    const record: CreditRecord = {
-      id: generateId(),
-      customerId,
-      customerName: customer.name,
-      transactionId,
-      amount,
-      type: 'credit',
-      createdAt: new Date().toISOString(),
-      recordedBy,
+  const addCredit = useCallback(async (customerId: string, amount: number) => {
+    try {
+      const response = await fetch('/api/credit-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId,
+          amount,
+          type: 'purchase',
+        }),
+      })
+      const record = await response.json()
+      await refreshCreditRecords()
+      return record
+    } catch (error) {
+      console.error('Error adding credit:', error)
+      throw error
     }
-    setCreditRecords((prev) => [...prev, record])
-  }, [customers, setCustomers, setCreditRecords])
+  }, [refreshCreditRecords])
 
-  const recordPayment = useCallback((
-    customerId: string,
-    amount: number,
-    notes: string,
-    recordedBy: string
-  ) => {
-    const customer = customers.find((c) => c.id === customerId)
-    if (!customer) return
-
-    // Update customer credit balance
-    setCustomers((prev) =>
-      prev.map((c) =>
-        c.id === customerId
-          ? { ...c, creditBalance: Math.max(0, c.creditBalance - amount) }
-          : c
-      )
-    )
-
-    // Add payment record
-    const record: CreditRecord = {
-      id: generateId(),
-      customerId,
-      customerName: customer.name,
-      amount,
-      type: 'payment',
-      notes,
-      createdAt: new Date().toISOString(),
-      recordedBy,
+  const recordPayment = useCallback(async (customerId: string, amount: number, description?: string) => {
+    try {
+      const response = await fetch('/api/credit-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId,
+          amount,
+          type: 'payment',
+          description,
+        }),
+      })
+      const record = await response.json()
+      await refreshCreditRecords()
+      return record
+    } catch (error) {
+      console.error('Error recording payment:', error)
+      throw error
     }
-    setCreditRecords((prev) => [...prev, record])
-  }, [customers, setCustomers, setCreditRecords])
+  }, [refreshCreditRecords])
 
   const getCustomerCreditHistory = useCallback((customerId: string) => {
-    return creditRecords.filter((r) => r.customerId === customerId)
+    return creditRecords.filter(r => r.customerId === customerId)
   }, [creditRecords])
 
   const getCustomersWithCredit = useCallback(() => {
-    return customers.filter((c) => c.creditBalance > 0)
+    return customers.filter(c => c.creditLimit > 0)
   }, [customers])
 
   return {
     customers,
-    setCustomers,
+    refreshCustomers,
     creditRecords,
-    setCreditRecords,
+    refreshCreditRecords,
     addCustomer,
     updateCustomer,
     deleteCustomer,
@@ -126,6 +150,6 @@ export function useCustomers() {
     recordPayment,
     getCustomerCreditHistory,
     getCustomersWithCredit,
-    isLoaded,
+    isLoaded: !isLoading,
   }
 }

@@ -1,99 +1,100 @@
 'use client'
 
+import useSWR from 'swr'
 import { useCallback } from 'react'
-import { useLocalStorage } from './use-local-storage'
-import { STORAGE_KEYS, generateId } from '@/lib/constants'
-import type { Product } from '@/lib/types'
+
+interface Product {
+  id: string
+  name: string
+  category: string
+  price: number
+  stock: number
+  sku: string
+  image?: string
+  createdAt: string
+  updatedAt: string
+}
+
+const fetcher = (url: string) => fetch(url).then(res => res.json())
 
 export function useProducts() {
-  const { value: products, setValue: setProducts, isLoaded } = useLocalStorage<Product[]>(
-    STORAGE_KEYS.PRODUCTS,
-    []
+  const { data: products = [], mutate: refreshProducts, isLoading } = useSWR<Product[]>(
+    '/api/products',
+    fetcher,
+    { revalidateOnFocus: false }
   )
 
-  const addProduct = useCallback((product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newProduct: Product = {
-      ...product,
-      id: generateId(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+  const addProduct = useCallback(async (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => {
+    try {
+      const response = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(product),
+      })
+      const newProduct = await response.json()
+      await refreshProducts()
+      return newProduct
+    } catch (error) {
+      console.error('Error adding product:', error)
+      throw error
     }
-    setProducts((prev) => [...prev, newProduct])
-    return newProduct
-  }, [setProducts])
+  }, [refreshProducts])
 
-  const updateProduct = useCallback((id: string, updates: Partial<Product>) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, ...updates, updatedAt: new Date().toISOString() }
-          : p
-      )
-    )
-  }, [setProducts])
+  const updateProduct = useCallback(async (id: string, updates: Partial<Product>) => {
+    try {
+      const response = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      })
+      const updated = await response.json()
+      await refreshProducts()
+      return updated
+    } catch (error) {
+      console.error('Error updating product:', error)
+      throw error
+    }
+  }, [refreshProducts])
 
-  const deleteProduct = useCallback((id: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id))
-  }, [setProducts])
+  const deleteProduct = useCallback(async (id: string) => {
+    try {
+      await fetch(`/api/products/${id}`, { method: 'DELETE' })
+      await refreshProducts()
+    } catch (error) {
+      console.error('Error deleting product:', error)
+      throw error
+    }
+  }, [refreshProducts])
 
-  const adjustStock = useCallback((id: string, quantity: number) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, stock: Math.max(0, p.stock + quantity), updatedAt: new Date().toISOString() }
-          : p
-      )
-    )
-  }, [setProducts])
-
-  const approveProduct = useCallback((id: string, approvedBy: string) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, isApproved: true, approvedBy, updatedAt: new Date().toISOString() }
-          : p
-      )
-    )
-  }, [setProducts])
-
-  const rejectProduct = useCallback((id: string) => {
-    setProducts((prev) => prev.filter((p) => p.id !== id))
-  }, [setProducts])
+  const adjustStock = useCallback(async (id: string, quantity: number) => {
+    const product = products.find(p => p.id === id)
+    if (!product) return
+    return updateProduct(id, { stock: Math.max(0, product.stock + quantity) })
+  }, [products, updateProduct])
 
   const getProduct = useCallback((id: string) => {
-    return products.find((p) => p.id === id)
+    return products.find(p => p.id === id)
   }, [products])
 
   const getLowStockProducts = useCallback(() => {
-    return products.filter((p) => p.stock <= p.lowStockThreshold && p.isApproved)
+    // With simplified schema, we'll consider stock < 20 as low
+    return products.filter(p => p.stock < 20)
   }, [products])
 
-  const getProductsByCategory = useCallback((category: Product['category']) => {
-    return products.filter((p) => p.category === category)
-  }, [products])
-
-  const getApprovedProducts = useCallback(() => {
-    return products.filter((p) => p.isApproved)
-  }, [products])
-
-  const getPendingProducts = useCallback(() => {
-    return products.filter((p) => !p.isApproved)
+  const getProductsByCategory = useCallback((category: string) => {
+    return products.filter(p => p.category === category)
   }, [products])
 
   return {
     products,
-    setProducts,
+    refreshProducts,
     addProduct,
     updateProduct,
     deleteProduct,
     adjustStock,
-    approveProduct,
-    rejectProduct,
     getProduct,
     getLowStockProducts,
     getProductsByCategory,
-    getApprovedProducts,
-    getPendingProducts,
-    isLoaded,
+    isLoaded: !isLoading,
   }
 }

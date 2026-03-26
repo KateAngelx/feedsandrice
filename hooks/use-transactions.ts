@@ -1,45 +1,62 @@
 'use client'
 
+import useSWR from 'swr'
 import { useCallback } from 'react'
-import { useLocalStorage } from './use-local-storage'
-import { STORAGE_KEYS, generateId } from '@/lib/constants'
-import type { Transaction } from '@/lib/types'
+
+interface Transaction {
+  id: string
+  type: string
+  amount: number
+  quantity?: number
+  notes?: string
+  customerId?: string
+  productId?: string
+  createdAt: string
+  updatedAt: string
+}
+
+const fetcher = (url: string) => fetch(url).then(res => res.json())
 
 export function useTransactions() {
-  const { value: transactions, setValue: setTransactions, isLoaded } = useLocalStorage<Transaction[]>(
-    STORAGE_KEYS.TRANSACTIONS,
-    []
+  const { data: transactions = [], mutate: refreshTransactions, isLoading } = useSWR<Transaction[]>(
+    '/api/transactions',
+    fetcher,
+    { revalidateOnFocus: false }
   )
 
-  const addTransaction = useCallback((
-    transaction: Omit<Transaction, 'id' | 'createdAt'>
-  ) => {
-    const newTransaction: Transaction = {
-      ...transaction,
-      id: generateId(),
-      createdAt: new Date().toISOString(),
+  const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>) => {
+    try {
+      const response = await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(transaction),
+      })
+      const newTransaction = await response.json()
+      await refreshTransactions()
+      return newTransaction
+    } catch (error) {
+      console.error('Error adding transaction:', error)
+      throw error
     }
-    setTransactions((prev) => [newTransaction, ...prev])
-    return newTransaction
-  }, [setTransactions])
+  }, [refreshTransactions])
 
   const getTransaction = useCallback((id: string) => {
-    return transactions.find((t) => t.id === id)
+    return transactions.find(t => t.id === id)
   }, [transactions])
 
   const getTransactionsByDate = useCallback((startDate: Date, endDate: Date) => {
-    return transactions.filter((t) => {
+    return transactions.filter(t => {
       const date = new Date(t.createdAt)
       return date >= startDate && date <= endDate
     })
   }, [transactions])
 
   const getTransactionsByCustomer = useCallback((customerId: string) => {
-    return transactions.filter((t) => t.customerId === customerId)
+    return transactions.filter(t => t.customerId === customerId)
   }, [transactions])
 
-  const getTransactionsByPaymentMethod = useCallback((method: 'cash' | 'credit') => {
-    return transactions.filter((t) => t.paymentMethod === method)
+  const getTransactionsByType = useCallback((type: string) => {
+    return transactions.filter(t => t.type === type)
   }, [transactions])
 
   const getTodayTransactions = useCallback(() => {
@@ -52,19 +69,19 @@ export function useTransactions() {
 
   const getTodaySales = useCallback(() => {
     const todayTx = getTodayTransactions()
-    return todayTx.reduce((sum, t) => sum + t.total, 0)
+    return todayTx.reduce((sum, t) => sum + t.amount, 0)
   }, [getTodayTransactions])
 
   return {
     transactions,
-    setTransactions,
+    refreshTransactions,
     addTransaction,
     getTransaction,
     getTransactionsByDate,
     getTransactionsByCustomer,
-    getTransactionsByPaymentMethod,
+    getTransactionsByType,
     getTodayTransactions,
     getTodaySales,
-    isLoaded,
+    isLoaded: !isLoading,
   }
 }
